@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Product Matching &amp; Manual Coding</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1d2430;--mute:#667085;--line:#dfe3ea;--acc:#2457d6;--acc2:#e8eefc;--ok:#13795b;--okbg:#e3f5ee;--warn:#a15c07;--warnbg:#fff3dd;--bad:#b42318;--badbg:#fde8e6}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#14213d;color:#fff;padding:10px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0;font-weight:600}
+nav{display:flex;gap:2px;flex-wrap:wrap}
+nav button{background:transparent;color:#c7d0e5;border:0;padding:8px 12px;cursor:pointer;border-radius:6px;font:inherit}
+nav button:hover{background:#22345c}nav button.on{background:#fff;color:#14213d;font-weight:600}
+nav .badge{background:#e5484d;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:4px}
+main{max-width:1200px;margin:0 auto;padding:18px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:15px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+input,select,textarea,button{font:inherit}
+input[type=text],input[type=number],select,textarea{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;color:var(--ink)}
+button.b{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:7px 14px;cursor:pointer}
+button.b:hover{filter:brightness(1.1)}button.b.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button.b.ok{background:var(--ok)}button.b.warn{background:var(--warn)}button.b.bad{background:var(--bad)}button.b:disabled{opacity:.45;cursor:default}
+.mute{color:var(--mute)}.small{font-size:12px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600;background:#fafbfc;position:sticky;top:0}
+.tag{display:inline-block;border-radius:4px;padding:1px 7px;font-size:12px;background:var(--acc2);color:var(--acc)}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.warn{background:var(--warnbg);color:var(--warn)}.tag.bad{background:var(--badbg);color:var(--bad)}
+.bar{height:8px;background:#e9edf3;border-radius:4px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--acc)}
+.bar.hi>i{background:var(--ok)}.bar.lo>i{background:#d19a1f}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:8px;padding:10px;background:#fff}.stat b{font-size:22px;display:block}
+.prog{height:12px;background:#e9edf3;border-radius:6px;overflow:hidden}.prog>i{display:block;height:100%;background:var(--ok);width:0}
+.raw{font-size:20px;font-weight:600;word-break:break-word}
+.sug{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:#fff;display:grid;grid-template-columns:34px 1fr auto;gap:12px}
+.sug.top{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc2)}
+.sug .n{width:30px;height:30px;border-radius:50%;background:var(--acc2);color:var(--acc);display:flex;align-items:center;justify-content:center;font-weight:700}
+.sug .nm{font-weight:600}.parts{margin-top:6px;display:grid;grid-template-columns:auto 44px 1fr;gap:2px 10px;font-size:12px}
+.parts .pn{color:var(--mute)}.cap{color:var(--bad)}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:12px;background:#fff}
+.help li{margin-bottom:6px}.help h3{margin:18px 0 6px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:14px;background:#fafbfc}
+.drop.ok{border-color:var(--ok);background:var(--okbg)}
+pre{background:#14213d;color:#dfe7fb;padding:10px;border-radius:8px;overflow:auto;font-size:12px}
+.scroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Product Matching &amp; Manual Coding</h1>
+  <nav id="nav"></nav>
+  <span class="small" id="hdrStat" style="margin-left:auto;color:#c7d0e5"></span>
+</header>
+<main>
+
+<!-- ============ 1. SETUP ============ -->
+<section id="tab-setup">
+ <div class="card">
+  <h2>Step 1 &ndash; Load the master product list</h2>
+  <p class="mute small">Produce the files with <code>export-master.ps1</code> (see Instructions). They are written to the <code>data</code> folder. Choose them here &ndash; the browser cannot read the folder on its own.</p>
+  <div class="row">
+   <div class="drop" id="dropMaster"><label>master.csv (required)<input type="file" id="fMaster" accept=".csv,.txt,.xlsx"></label><div class="small mute" id="stMaster">Not loaded</div></div>
+   <div class="drop" id="dropBrands"><label>brands.csv (optional reference list)<input type="file" id="fBrands" accept=".csv,.txt,.xlsx"></label><div class="small mute" id="stBrands">Not loaded &ndash; brands will be derived from master</div></div>
+   <div class="drop" id="dropSeed"><label>decisions-seed.csv (optional: existing links in the database)<input type="file" id="fSeed" accept=".csv,.txt,.xlsx"></label><div class="small mute" id="stSeed">Not loaded</div></div>
+   <div class="drop" id="dropExtra"><label>Extra reference lists (optional, CSV: <code>type,value</code>)<input type="file" id="fExtra" accept=".csv,.txt,.xlsx"></label><div class="small mute" id="stExtra">None &ndash; e.g. rows like <code>flavour,vanilla</code> or <code>finish,matte</code></div></div>
+  </div>
+  <p><button class="b alt" id="btnDemo">Load small demo data (to try the tool)</button></p>
+ </div>
+ <div class="card">
+  <h2>Step 2 &ndash; Load the raw products file</h2>
+  <div class="row">
+   <div class="drop" id="dropRaw"><label>Raw Excel / CSV file<input type="file" id="fRaw" accept=".xlsx,.csv,.txt"></label><div class="small mute" id="stRaw">Not loaded</div></div>
+   <label>Sheet<select id="selSheet"></select></label>
+  </div>
+  <div id="mapBox" style="display:none;margin-top:14px">
+   <h2 style="margin-top:6px">Map the columns</h2>
+   <div class="row" id="mapRow"></div>
+   <p class="small mute">Description and Recode ID are required. Sales, Units and Price are optional: price is used by the price check (if there is no Price column but Sales and Units exist, price = Sales &divide; Units). Rows with the same Recode ID are combined (sales added up).</p>
+   <p><button class="b" id="btnPrep">Prepare raw products</button> <span id="prepMsg" class="small mute"></span></p>
+  </div>
+ </div>
+ <div class="card">
+  <h2>Step 3 &ndash; Settings and run</h2>
+  <div class="row">
+   <label>Auto-match threshold (0&ndash;1)<input type="number" id="cfgThr" step="0.01" min="0" max="1" style="width:110px"></label>
+   <label>Min. lead over 2nd suggestion<input type="number" id="cfgMargin" step="0.01" min="0" max="1" style="width:110px"></label>
+   <label>Candidates scored per product<input type="number" id="cfgK" step="1" min="3" max="50" style="width:110px"></label>
+   <label>Price tolerance (&plusmn; %)<input type="number" id="cfgTol" step="1" min="0" max="200" style="width:110px"></label>
+   <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="cfgTrust"> Treat a valid existing Product ID in the file as already coded</label>
+  </div>
+  <p><button class="b ok" id="btnRun" disabled>Run matching</button> <span class="small mute" id="runMsg"></span></p>
+  <div class="prog" id="runProg" style="display:none"><i></i></div>
+  <p class="small mute">Weights and on/off switches for each matching process are on the <b>Matching processes</b> tab. Saved decisions (from earlier sessions) are applied automatically.</p>
+ </div>
+</section>
+
+<!-- ============ 2. OVERVIEW ============ -->
+<section id="tab-overview">
+ <div class="card"><h2>Progress</h2><div class="stats" id="stats"></div>
+  <div class="prog" style="margin-top:12px"><i id="ovProg"></i></div><div class="small mute" id="ovTxt" style="margin-top:4px"></div></div>
+ <div class="card"><h2>Confidence distribution of engine results</h2><div id="hist" class="small"></div></div>
+</section>
+
+<!-- ============ 3. MANUAL ============ -->
+<section id="tab-manual">
+ <div class="card">
+  <div class="row" style="justify-content:space-between">
+   <div style="flex:1;min-width:260px"><div class="small mute" id="mProgTxt"></div><div class="prog" style="margin-top:4px"><i id="mProg"></i></div></div>
+   <label>Show<select id="mFilter"><option value="todo">To do</option><option value="skip">Skipped</option><option value="flag">Flagged</option></select></label>
+   <label>Order<select id="mOrder"><option value="sales">Highest sales first</option><option value="file">File order</option></select></label>
+   <button class="b alt" id="mHelp">How to code</button>
+  </div>
+  <div id="mHelpBox" class="small" style="display:none;margin-top:10px;background:var(--acc2);padding:10px;border-radius:8px">
+   Read the raw description, then pick the suggestion that is the <b>same product</b> (brand, variant/shade and size all agree). Press <kbd>1</kbd>&ndash;<kbd>5</kbd> or click <b>Link</b>. Nothing fits? Search the master list below. Not sure? <kbd>S</kbd> skips (come back later), <kbd>F</kbd> flags with a note for review. <kbd>&larr;</kbd> goes back one item. Every link is saved immediately and re-used the next time this recode ID appears.
+  </div>
+ </div>
+ <div id="mBody"></div>
+</section>
+
+<!-- ============ 4. MATCHED ============ -->
+<section id="tab-matched">
+ <div class="card">
+  <div class="row">
+   <label>Show<select id="xFilter"><option value="auto">Auto-matched</option><option value="manual">Manually coded</option><option value="existing">Existing / saved links</option></select></label>
+   <label>Search<input type="text" id="xSearch" placeholder="description or recode ID" style="width:240px"></label>
+   <label>Sort<select id="xSort"><option value="conf">Lowest confidence first</option><option value="sales">Highest sales first</option></select></label>
+  </div>
+  <p class="small mute">Spot-check auto-matches here. <b>Reject</b> removes an auto-match and sends the product to the manual queue (the engine will not propose that same product again). <b>Unlink</b> removes a manual link.</p>
+  <div class="scroll"><table><thead><tr><th>Recode</th><th>Raw description</th><th>Matched master product</th><th>Conf.</th><th></th></tr></thead><tbody id="xBody"></tbody></table></div>
+  <p class="small mute" id="xMore"></p>
+ </div>
+</section>
+
+<!-- ============ 5. PROCESSES ============ -->
+<section id="tab-proc">
+ <div class="card">
+  <h2>Matching processes</h2>
+  <p class="small mute">Each process scores a raw product against a candidate master product (0&ndash;1) and explains why. The overall confidence is the weighted average of the processes that could be evaluated. A process may also <b>cap</b> the overall confidence (for example a size mismatch) so a wrong match can never be auto-accepted. Change a weight or switch a process off, then press <b>Re-run matching</b>. Manual decisions are kept.</p>
+  <table><thead><tr><th>On</th><th>Process</th><th>What it checks</th><th>Weight</th><th></th></tr></thead><tbody id="procBody"></tbody></table>
+  <p><button class="b ok" id="btnRerun">Re-run matching</button> <span class="small mute" id="rerunMsg"></span></p>
+ </div>
+ <div class="card">
+  <h2>Add a custom process</h2>
+  <p class="small mute">Write the body of a function. Inputs: <code>raw</code> (<code>{desc, norm, tokens, price, sales, units, attrs}</code>), <code>m</code> (master product: <code>id, brand, desc, vari, minP, maxP, avgP, cnt, norm, tokens</code>), <code>U</code> (helpers <code>norm, tokEq, lcsLen</code>). Return <code>{score: 0..1, reason: '...'}</code>, optionally <code>cap</code>, or <code>null</code> if it cannot be evaluated.</p>
+  <div class="row"><label>Name<input type="text" id="cuName" style="width:200px"></label><label>Weight<input type="number" id="cuW" value="1" step="0.1" style="width:80px"></label></div>
+  <p><textarea id="cuCode" rows="5" style="width:100%;font-family:Consolas,monospace">// example: reward a candidate whose brand appears first in the raw description
+return { score: raw.tokens[0] === U.norm(m.brand).split(' ')[0] ? 1 : 0.3, reason: 'brand first word check' };</textarea></p>
+  <button class="b" id="cuAdd">Add process</button> <span class="small mute" id="cuMsg"></span>
+ </div>
+</section>
+
+<!-- ============ 6. EXPORT ============ -->
+<section id="tab-export">
+ <div class="card">
+  <h2>Export results</h2>
+  <p class="small mute">Files are CSV with a UTF-8 header so they open directly in Excel.</p>
+  <div class="row">
+   <button class="b" data-exp="pairs">Matched pairs</button>
+   <button class="b" data-exp="unmatched">Unmatched / pending</button>
+   <button class="b" data-exp="rollup">Sales rolled up by master product</button>
+   <button class="b alt" data-exp="decisions">Saved decisions (backup)</button>
+  </div>
+ </div>
+ <div class="card">
+  <h2>Saved decisions</h2>
+  <p class="small mute">Decisions are stored in this browser (IndexedDB) and applied automatically whenever a recode ID appears again. Export them to back up or move to another machine; import to restore.</p>
+  <div class="row"><span id="decCount" class="tag"></span>
+   <label>Import decisions CSV<input type="file" id="fDecImport" accept=".csv"></label>
+   <button class="b bad" id="btnClearDec">Delete all saved decisions</button></div>
+ </div>
+</section>
+
+<!-- ============ 7. INSTRUCTIONS ============ -->
+<section id="tab-help">
+ <div class="card help">
+  <h2>How this tool works</h2>
+  <p>Raw retail products (description, recode ID, product ID, sales, price) are compared with the master product list. Products the engine is confident about are linked automatically so their sales roll up to the master product. Only the rest come to you.</p>
+  <h3>One-off preparation &ndash; get the master list</h3>
+  <ol>
+   <li>In PowerShell, in this folder, run: <pre>powershell -ExecutionPolicy Bypass -File .\export-master.ps1</pre>It reads <code>ausyd3sqm08 / Beta</code> with your Windows login (read-only) and writes <code>data\master.csv</code>, <code>brands.csv</code>, <code>sizepatterns.csv</code> and <code>decisions-seed.csv</code> for the category set in the script (Cosmetics, ID 75). Use <code>-CategoryId</code> for another category.</li>
+   <li>The master price range for each product is the min&ndash;max of <code>AveragePrice</code> over the recodes already linked to that product. Products with no linked recodes have no range, so the price check is skipped for them.</li>
+  </ol>
+  <h3>Every file you code</h3>
+  <ol>
+   <li><b>Setup</b>: load master.csv (and optionally the other files), load the raw file, check the column mapping, press <b>Prepare raw products</b>, then <b>Run matching</b>.</li>
+   <li><b>Overview</b>: see how many were auto-matched, already known, and waiting for you.</li>
+   <li><b>Matched</b>: spot-check auto-matches (lowest confidence first). Reject any that are wrong.</li>
+   <li><b>Manual coding</b>: work through the queue. For each product pick the right suggestion, search for another, skip or flag.</li>
+   <li><b>Export</b>: download matched pairs, the unmatched list and the sales roll-up by master product.</li>
+  </ol>
+  <h3>Coding rules of thumb</h3>
+  <ul>
+   <li>Link only when brand, variant (shade, flavour) and size/pack all agree with the master product.</li>
+   <li>A red <span class="cap">cap</span> note means a process found a hard conflict (for example size 200 ml vs 100 ml) &ndash; treat the suggestion with suspicion even if other scores are high.</li>
+   <li>Skip when you need to check something; flag when it needs someone else (the note is exported). Neither is saved as a link.</li>
+   <li>If the right product is not in the master list at all, flag it with a note such as <i>"new product needed"</i>.</li>
+  </ul>
+  <h3>Reading the scores</h3>
+  <ul>
+   <li><b>Fuzzy text</b>: shared words (tolerating typos and abbreviations) plus the longest piece of text the two descriptions have in common.</li>
+   <li><b>Attributes</b>: brand, variant/shade, size and pack extracted from the description and looked up in the reference lists (brands, variants from the master list, plus any extra lists you load).</li>
+   <li><b>Price</b>: raw price against the master price range &plusmn; tolerance.</li>
+   <li><b>Description sanity</b>: description length and character make-up compared with the master text; flags junk descriptions.</li>
+  </ul>
+  <h3>Persistence</h3>
+  <p>Manual links, rejections, skips and flags are saved in this browser as you go. Next time a file contains the same recode ID it is matched automatically without reaching the queue. Use <b>Export &rarr; Saved decisions</b> to back up. Clearing browser data deletes them.</p>
+  <h3>Keyboard</h3>
+  <p><kbd>1</kbd>&ndash;<kbd>5</kbd> link suggestion &nbsp; <kbd>S</kbd> skip &nbsp; <kbd>F</kbd> flag &nbsp; <kbd>/</kbd> search &nbsp; <kbd>&larr;</kbd> previous</p>
+ </div>
+</section>
+</main>
+
+<script>
+'use strict';
+/* =========================================================================
+   Utilities
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tick = () => new Promise(r => setTimeout(r, 0));
+const fmt = n => n == null || isNaN(n) ? '' : Number(n).toLocaleString(undefined, {maximumFractionDigits: 2});
+const pct = x => Math.round(x * 100) + '%';
+
+const UNITS = {ml:['ml',1],ltr:['ml',1000],lt:['ml',1000],l:['ml',1000],g:['g',1],gm:['g',1],gr:['g',1],kg:['g',1000],mg:['g',.001],oz:['oz',1],cm:['cm',1],mm:['cm',.1]};
+const UNIT_RE = '(?:ml|ltr|lt|kg|mg|gm|gr|oz|cm|mm|l|g)';
+
+function norm(s) {
+  s = String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(new RegExp('(\\d)\\s+(' + UNIT_RE + '|pk|pack|ct|pcs)\\b', 'g'), '$1$2')
+    .replace(/[^a-z0-9.]+/g, ' ')
+    .replace(/(?<!\d)\.|\.(?!\d)/g, ' ');
+  return s.split(' ').filter(t => t && !/^\d{6,}$/.test(t)).join(' ');
+}
+const toks = n => n ? n.split(' ') : [];
+
+function lev1(a, b) { // true if edit distance <= 1
+  const la = a.length, lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < la && j < lb) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++d > 1) return false;
+    if (la === lb) { i++; j++; } else if (la > lb) i++; else j++;
+  }
+  return d + (la - i) + (lb - j) <= 1;
+}
+function tokEq(a, b) {
+  if (a === b) return true;
+  if (a.length >= 5 && b.length >= 5 && lev1(a, b)) return true;
+  const s = a.length < b.length ? a : b, l = a.length < b.length ? b : a;
+  if (s.length >= 3 && !/\d/.test(s) && l.startsWith(s)) return true;
+  if (s.length >= 3 && l.length > s.length && s[0] === l[0] && !/\d/.test(s + l)) { // abbreviation: blk/black, lngth/length
+    let j = 0; for (let i = 0; i < l.length && j < s.length; i++) if (l[i] === s[j]) j++;
+    if (j === s.length) return true;
+  }
+  return false;
+}
+function lcsLen(a, b) { // longest common substring length
+  if (!a.length || !b.length) return 0;
+  const m = b.length, prev = new Uint16Array(m + 1), cur = new Uint16Array(m + 1);
+  let best = 0, p = prev, c = cur;
+  for (let i = 1; i <= a.length; i++) {
+    const ai = a.charCodeAt(i - 1);
+    for (let j = 1; j <= m; j++) {
+      if (ai === b.charCodeAt(j - 1)) { const v = p[j - 1] + 1; c[j] = v; if (v > best) best = v; } else c[j] = 0;
+    }
+    const t = p; p = c; c = t;
+  }
+  return best;
+}
+function extractSizes(n) {
+  const out = [], re = new RegExp('(\\d+(?:\\.\\d+)?)(' + UNIT_RE + ')\\b', 'g');
+  let m; while ((m = re.exec(n))) { const u = UNITS[m[2]]; out.push({u: u[0], v: parseFloat(m[1]) * u[1], txt: m[0]}); }
+  return out;
+}
+function extractPack(n) {
+  let m = /(?:^|\s)(\d{1,3})(?:pk|pack|ct|pcs)\b/.exec(n); if (m) return +m[1];
+  m = /(?:^|\s)(\d{1,3})x(?=\d)/.exec(n); if (m) return +m[1];
+  m = /(?:^|\s)x(\d{1,3})\b/.exec(n); if (m) return +m[1];
+  return null;
+}
+// find longest non-overlapping n-gram matches of a phrase set in a token list
+function findPhrases(t, set, maxN) {
+  const found = []; let i = 0;
+  while (i < t.length) {
+    let hit = 0;
+    for (let n = Math.min(maxN, t.length - i); n >= 1; n--) {
+      if (set.has(t.slice(i, i + n).join(' '))) { hit = n; break; }
+    }
+    if (hit) { found.push(t.slice(i, i + hit).join(' ')); i += hit; } else i++;
+  }
+  return found;
+}
+const U = {norm, tokEq, lcsLen};
+
+/* ---- CSV / XLSX readers (no external libraries) ---- */
+function parseCSV(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const first = text.slice(0, 2000).split('\n')[0];
+  const delim = [',', '\t', ';'].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(cur); cur = ''; }
+    else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (ch !== '\r') cur += ch;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+function csvToObjects(rows) {
+  const h = rows[0].map(x => x.trim()); const out = [];
+  for (let i = 1; i < rows.length; i++) { if (rows[i].length < 2 && !rows[i][0]) continue; const o = {}; h.forEach((k, j) => o[k] = rows[i][j] == null ? '' : rows[i][j]); out.push(o); }
+  return out;
+}
+const xmlDec = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
+async function inflate(u8) {
+  const ds = new DecompressionStream('deflate-raw');
+  const stream = new Blob([u8]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function unzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf); let e = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('Not a valid .xlsx file');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+  const dec = new TextDecoder();
+  for (let k = 0; k < n; k++) {
+    const method = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    files[name] = {method, csz, off}; p += 46 + nl + xl + cl;
+  }
+  return {
+    async text(name) {
+      const f = files[name]; if (!f) return null;
+      const ln = dv.getUint16(f.off + 26, true), lx = dv.getUint16(f.off + 28, true), s = f.off + 30 + ln + lx;
+      let data = u8.subarray(s, s + f.csz); if (f.method === 8) data = await inflate(data);
+      return dec.decode(data);
+    }, names: Object.keys(files)
+  };
+}
+const colIdx = ref => { let n = 0; for (const c of ref) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
+async function readXlsx(buf) {
+  const z = await unzip(buf);
+  const wb = await z.text('xl/workbook.xml'), rels = await z.text('xl/_rels/workbook.xml.rels');
+  const relMap = {}; for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) { const id = /Id="([^"]+)"/.exec(m[0]), t = /Target="([^"]+)"/.exec(m[0]); if (id && t) relMap[id[1]] = t[1].replace(/^\/?(xl\/)?/, 'xl/'); }
+  const sheets = []; for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) { const nm = /name="([^"]*)"/.exec(m[0]), id = /r:id="([^"]+)"/.exec(m[0]); if (nm && id) sheets.push({name: xmlDec(nm[1]), path: relMap[id[1]]}); }
+  let sst = [];
+  const sx = await z.text('xl/sharedStrings.xml');
+  if (sx) for (const m of sx.matchAll(/<si>([\s\S]*?)<\/si>/g)) { let t = ''; for (const x of m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)) t += x[1]; sst.push(xmlDec(t)); }
+  return {sheets, async sheetRows(i) {
+    const xml = await z.text(sheets[i].path), rows = [];
+    for (const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+      const r = [];
+      for (const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const at = cm[1], ref = /r="([A-Z]+)\d+"/.exec(at); if (!ref) continue;
+        const t = /t="([^"]+)"/.exec(at), body = cm[2] || ''; let v = '';
+        if (t && t[1] === 'inlineStr') { for (const x of body.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)) v += xmlDec(x[1]); }
+        else { const vm = /<v>([\s\S]*?)<\/v>/.exec(body); if (vm) v = t && t[1] === 's' ? sst[+vm[1]] : xmlDec(vm[1]); }
+        r[colIdx(ref[1])] = v;
+      }
+      for (let k = 0; k < r.length; k++) if (r[k] == null) r[k] = '';
+      rows.push(r);
+    }
+    return rows;
+  }};
+}
+async function readFileRows(file, sheetIdx) { // -> {rows, sheets}
+  if (/\.xlsx$/i.test(file.name)) { const x = await readXlsx(await file.arrayBuffer()); return {rows: await x.sheetRows(sheetIdx || 0), sheets: x.sheets.map(s => s.name)}; }
+  return {rows: parseCSV(await file.text()), sheets: []};
+}
+function downloadCSV(name, header, rows) {
+  const q = v => { v = v == null ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const body = [header.map(q).join(',')].concat(rows.map(r => r.map(q).join(','))).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + body], {type: 'text/csv'}));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---- tiny IndexedDB key/value store for decisions ---- */
+const KV = {
+  db: null,
+  open() { return new Promise((res, rej) => { const r = indexedDB.open('pm_store', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { KV.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
+  get(k) { return new Promise(res => { const q = KV.db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); },
+  set(k, v) { return new Promise(res => { const t = KV.db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = res; }); }
+};
+
+/* =========================================================================
+   State
+   ========================================================================= */
+const S = {
+  master: [], idToM: new Map(), index: new Map(), df: new Map(),
+  lists: {brand: new Set(), variant: new Set()}, extra: {},
+  dbLinks: new Map(),          // recodeId -> productId (from decisions-seed.csv)
+  raw: null,                   // {rows, sheets, file}
+  items: [],                   // prepared raw products
+  results: new Map(),          // rid -> result
+  decisions: {},               // rid -> {t:'manual'|'reject'|'flag'|'skip', p, n, d, at}
+  cfg: {thr: 0.85, margin: 0.05, K: 10, tol: 15, trust: true, procs: {}},
+  customs: [], ran: false, hasSales: false
+};
+
+/* =========================================================================
+   Scorer registry  (add / remove / re-weight)
+   ========================================================================= */
+const Registry = {
+  list: [],
+  register(p) { this.list = this.list.filter(x => x.id !== p.id); this.list.push(p); },
+  remove(id) { this.list = this.list.filter(x => x.id !== id); },
+  active() { return this.list.filter(p => (S.cfg.procs[p.id] ? S.cfg.procs[p.id].on : true)).map(p => ({p, w: S.cfg.procs[p.id] ? S.cfg.procs[p.id].w : p.weight})); }
+};
+
+// 1. Description sanity: length + character make-up
+Registry.register({id: 'length', name: 'Description sanity', weight: 0.5,
+  description: 'Compares description length and letter/digit make-up with the master text; penalises junk or very short descriptions.',
+  run(raw, m) {
+    const a = raw.norm, b = m.norm;
+    if (!a) return {score: 0, reason: 'raw description is empty after cleaning', cap: 0.3};
+    const ratio = Math.min(a.length, b.length) / Math.max(a.length, b.length);
+    const prof = s => { const n = s.length || 1; return {d: (s.match(/\d/g) || []).length / n, l: (s.match(/[a-z]/g) || []).length / n}; };
+    const pa = prof(a), pb = prof(b);
+    const profScore = Math.max(0, 1 - (Math.abs(pa.d - pb.d) + Math.abs(pa.l - pb.l)));
+    let score = 0.6 * Math.min(1, ratio / 0.7) + 0.4 * profScore, notes = [];
+    notes.push('length ' + a.length + ' vs ' + b.length + ' chars (ratio ' + ratio.toFixed(2) + ')');
+    notes.push('digits ' + pct(pa.d) + ' vs ' + pct(pb.d));
+    let cap;
+    if (a.length < 4) { score *= 0.5; notes.push('raw description very short'); cap = 0.6; }
+    if (pa.l < 0.4) { score *= 0.7; notes.push('raw description is mostly non-letters'); }
+    return {score, reason: notes.join('; '), cap};
+  }});
+
+// 2. Fuzzy text: token overlap (typo/abbrev tolerant) + longest common substring
+Registry.register({id: 'fuzzy', name: 'Fuzzy text similarity', weight: 3,
+  description: 'Shared words (tolerant of typos and abbreviations) blended with the longest common text between the raw and master descriptions.',
+  run(raw, m) {
+    const R = raw.tokens, M = m.tokens; if (!R.length || !M.length) return {score: 0, reason: 'no text to compare'};
+    const used = new Uint8Array(R.length); let matched = 0; const miss = [];
+    for (const t of M) { let hit = false; for (let i = 0; i < R.length; i++) if (!used[i] && tokEq(t, R[i])) { used[i] = 1; hit = true; break; } if (hit) matched++; else miss.push(t); }
+    const recall = matched / M.length, prec = matched / R.length, tokScore = 0.65 * recall + 0.35 * prec;
+    const lcs = lcsLen(raw.norm, m.norm), lcsScore = Math.min(1, lcs / Math.min(raw.norm.length, m.norm.length));
+    const score = 0.6 * tokScore + 0.4 * lcsScore;
+    return {score, reason: matched + '/' + M.length + ' master words found in raw' + (miss.length ? ' (missing: ' + miss.slice(0, 5).join(', ') + ')' : '') + '; longest common text ' + lcs + ' chars'};
+  }});
+
+// 3. Price vs master price range
+Registry.register({id: 'price', name: 'Price check', weight: 1.5,
+  description: 'Raw price against the master product price range (min–max of linked recodes) ± tolerance.',
+  run(raw, m) {
+    if (raw.price == null || !(raw.price > 0)) return null;
+    if (m.minP == null || m.maxP == null) return null;
+    const widen = m.cnt < 3 ? Math.max(S.cfg.tol / 100, 0.3) : S.cfg.tol / 100;
+    const lo = m.minP * (1 - widen), hi = m.maxP * (1 + widen), p = raw.price;
+    const rng = '$' + fmt(m.minP) + '–$' + fmt(m.maxP) + (m.cnt < 3 ? ' (only ' + m.cnt + ' linked recode' + (m.cnt === 1 ? '' : 's') + ', wider tolerance)' : '');
+    if (p >= lo && p <= hi) return {score: 1, reason: 'price $' + fmt(p) + ' is within master range ' + rng};
+    const off = p < lo ? lo / p - 1 : p / hi - 1; // how many times out of range
+    const score = Math.max(0, 1 - off);
+    return {score, reason: 'price $' + fmt(p) + ' is ' + pct(off) + ' ' + (p < lo ? 'below' : 'above') + ' master range ' + rng, cap: off > 1 ? 0.75 : undefined};
+  }});
+
+// 4. Attribute extraction looked up against reference lists
+Registry.register({id: 'attrs', name: 'Attribute match', weight: 3,
+  description: 'Extracts brand, variant/shade, size, pack (and any extra reference lists) from the description and compares them with the master product.',
+  run(raw, m) {
+    const ra = raw.attrs, ma = m.attrs, parts = [], notes = []; let cap;
+    // brand
+    if (ma.brand) {
+      const bt = toks(ma.brand); const inRaw = bt.every(t => raw.tokens.some(r => tokEq(t, r)));
+      if (inRaw) { parts.push([2, 1]); notes.push('brand "' + m.brand + '" found'); }
+      else if (ra.brand.length) { parts.push([2, 0]); notes.push('brand mismatch: raw looks like "' + ra.brand[0] + '", master is "' + m.brand + '"'); cap = 0.7; }
+      else { parts.push([2, 0.35]); notes.push('master brand "' + m.brand + '" not seen in raw'); }
+    }
+    // variant (shade / flavour / etc.)
+    if (ma.vari) {
+      const vt = toks(ma.vari).filter(t => !/^\d+(pk|pack|ct|pcs)$/.test(t) && !new RegExp('^\\d+(\\.\\d+)?' + UNIT_RE + '$').test(t));
+      if (vt.length) {
+        const hit = vt.filter(t => raw.tokens.some(r => tokEq(t, r))).length, f = hit / vt.length;
+        if (f === 1) { parts.push([2, 1]); notes.push('variant "' + ma.vari + '" found'); }
+        else if (ra.variant.length && f === 0) { parts.push([2, 0]); notes.push('variant mismatch: raw looks like "' + ra.variant[0] + '", master is "' + ma.vari + '"'); }
+        else { parts.push([2, f * 0.8]); notes.push(hit + '/' + vt.length + ' variant words of "' + ma.vari + '" found'); }
+      }
+    }
+    // size
+    if (ra.sizes.length && ma.sizes.length) {
+      const ok = ra.sizes.some(a => ma.sizes.some(b => a.u === b.u && Math.abs(a.v - b.v) <= 0.02 * Math.max(a.v, b.v)));
+      if (ok) { parts.push([2, 1]); notes.push('size ' + ma.sizes[0].txt + ' matches'); }
+      else { parts.push([2, 0]); notes.push('size mismatch: raw ' + ra.sizes[0].txt + ' vs master ' + ma.sizes[0].txt); cap = Math.min(cap || 1, 0.7); }
+    } else if (ra.sizes.length || ma.sizes.length) { parts.push([0.5, 0.5]); notes.push('size only given on one side'); }
+    // pack
+    if (ra.pack != null && ma.pack != null) {
+      if (ra.pack === ma.pack) { parts.push([1, 1]); notes.push('pack ' + ma.pack + ' matches'); }
+      else { parts.push([1, 0]); notes.push('pack mismatch: raw ' + ra.pack + ' vs master ' + ma.pack); cap = Math.min(cap || 1, 0.75); }
+    }
+    // extra reference lists (type -> values)
+    for (const type of Object.keys(ra.extra)) {
+      const rv = ra.extra[type], mv = ma.extra[type] || [];
+      if (rv.length && mv.length) {
+        const ok = rv.some(v => mv.includes(v));
+        parts.push([1, ok ? 1 : 0]); notes.push(type + (ok ? ' matches: ' : ' mismatch: raw ' + rv[0] + ' vs master ') + (ok ? rv.find(v => mv.includes(v)) : mv[0]));
+      }
+    }
+    if (!parts.length) return null;
+    const sw = parts.reduce((a, p) => a + p[0], 0), score = parts.reduce((a, p) => a + p[0] * p[1], 0) / sw;
+    return {score, reason: notes.join('; '), cap};
+  }});
+
+/* =========================================================================
+   Master index & attribute extraction
+   ========================================================================= */
+function buildMaster(rows) {
+  S.master = []; S.idToM = new Map(); S.index = new Map(); S.df = new Map();
+  const num = v => (v === '' || v == null || isNaN(+v)) ? null : +v;
+  for (const r of rows) {
+    const id = +r.ProductId; if (!id) continue;
+    const text = [r.Brand, r.Description, r.SizeDescription].filter(Boolean).join(' ');
+    const m = {id, brand: r.Brand || '', desc: r.Description || '', vari: r.SizeDescription || '', size: r.Size, multiple: num(r.Multiple),
+      minP: num(r.MinPrice), maxP: num(r.MaxPrice), avgP: num(r.AvgPrice), cnt: +r.RecodeCount || 0};
+    m.norm = norm(text); m.tokens = toks(m.norm);
+    S.idToM.set(id, m); S.master.push(m);
+  }
+  const N = S.master.length;
+  S.master.forEach((m, i) => {
+    m.i = i;
+    for (const t of new Set(m.tokens)) {
+      let a = S.index.get(t); if (!a) S.index.set(t, a = []); a.push(i);
+      if (t.length >= 4) { const k = '^' + t.slice(0, 4); let b = S.index.get(k); if (!b) S.index.set(k, b = []); b.push(i); }
+    }
+  });
+  buildLists();
+  return N;
+}
+function buildLists() {
+  const brands = new Set(), vari = new Set();
+  for (const m of S.master) {
+    const b = norm(m.brand); if (b) brands.add(b);
+    const v = norm(m.vari);
+    if (v && v.length >= 3 && v.split(' ').length <= 3 && !new RegExp('^[\\d.]+' + UNIT_RE + '?$').test(v) && !/^\d+(pk|pack|ct|pcs)$/.test(v)) vari.add(v);
+  }
+  if (S.extraBrands) for (const b of S.extraBrands) brands.add(norm(b));
+  S.lists.brand = brands; S.lists.variant = vari;
+  S.master.forEach(m => { m.attrs = null; });
+}
+function extractAttrs(norm_, tokens) {
+  const a = {brand: findPhrases(tokens, S.lists.brand, 4), variant: findPhrases(tokens, S.lists.variant, 3), sizes: extractSizes(norm_), pack: extractPack(norm_), extra: {}};
+  for (const type of Object.keys(S.extra)) a.extra[type] = findPhrases(tokens, S.extra[type], 4);
+  return a;
+}
+function masterAttrs(m) {
+  if (m.attrs) return m.attrs;
+  const textN = norm(m.desc + ' ' + m.vari);
+  const a = extractAttrs(norm(m.brand + ' ' + m.desc + ' ' + m.vari), m.tokens);
+  a.brand = norm(m.brand); a.vari = norm(m.vari);
+  a.sizes = extractSizes(textN);
+  a.pack = extractPack(textN); if (a.pack == null && m.multiple > 1) a.pack = m.multiple;
+  return m.attrs = a;
+}
+
+/* =========================================================================
+   Matching engine
+   ========================================================================= */
+function candidates(raw, K) {
+  const N = S.master.length, sc = new Map();
+  for (const t of new Set(raw.tokens)) {
+    let list = S.index.get(t), w = 1;
+    if ((!list || list.length < 1) && t.length >= 4) { list = S.index.get('^' + t.slice(0, 4)); w = 0.5; }
+    if (!list || list.length > N * 0.35) continue;
+    const idf = Math.log(1 + N / list.length) * w * (/\d/.test(t) ? 1.2 : 1);
+    for (let k = 0; k < list.length; k++) sc.set(list[k], (sc.get(list[k]) || 0) + idf);
+  }
+  let mx = 0; sc.forEach(v => { if (v > mx) mx = v; });
+  const arr = [], floor = mx * 0.5; sc.forEach((v, i) => { if (v >= floor) arr.push([i, v]); }); // sort only the strong candidates
+  arr.sort((a, b) => b[1] - a[1]);
+  return arr.slice(0, K).map(x => S.master[x[0]]);
+}
+function scoreOne(raw, m, procs) {
+  m.attrs = masterAttrs(m);
+  let sw = 0, ss = 0, cap = 1; const parts = [];
+  for (const {p, w} of procs) {
+    let r = null;
+    try { r = p.run(raw, m, U); } catch (e) { r = {score: 0, reason: 'process error: ' + e.message}; }
+    if (!r) continue;
+    const s = Math.max(0, Math.min(1, r.score));
+    parts.push({id: p.id, name: p.name, score: s, reason: r.reason || '', cap: r.cap, w});
+    sw += w; ss += w * s; if (r.cap != null) cap = Math.min(cap, r.cap);
+  }
+  const base = sw ? ss / sw : 0;
+  return {pid: m.id, conf: Math.min(base, cap), base, capped: cap < base, parts};
+}
+function presetFor(it) {
+  const d = S.decisions[it.rid];
+  if (d && d.t === 'manual' && S.idToM.has(d.p)) return {status: 'manual', pid: d.p, method: 'Manual (saved)'};
+  if (S.dbLinks.has(it.rid) && S.idToM.has(S.dbLinks.get(it.rid))) return {status: 'existing', pid: S.dbLinks.get(it.rid), method: 'Existing DB link'};
+  if (S.cfg.trust && it.pidIn && S.idToM.has(it.pidIn)) return {status: 'existing', pid: it.pidIn, method: 'Existing product ID in file'};
+  return null;
+}
+function matchItem(it, procs) {
+  const pre = presetFor(it);
+  if (pre) { S.results.set(it.rid, {status: pre.status, pid: pre.pid, conf: 1, method: pre.method, top: []}); return; }
+  const n = norm(it.desc), raw = {desc: it.desc, norm: n, tokens: toks(n), price: it.price, sales: it.sales, units: it.units};
+  raw.attrs = extractAttrs(n, raw.tokens);
+  const cands = raw.tokens.length ? candidates(raw, S.cfg.K) : [];
+  const scored = cands.map(m => scoreOne(raw, m, procs)).sort((a, b) => b.conf - a.conf);
+  const top = scored.slice(0, 5), d = S.decisions[it.rid];
+  const res = {status: 'queue', top, conf: top.length ? top[0].conf : 0, hold: d && (d.t === 'flag' || d.t === 'skip') ? d.t : null, note: d && d.n};
+  if (top.length && !res.hold) {
+    const lead = top[0].conf - (top[1] ? top[1].conf : 0), rejected = d && d.t === 'reject' && d.p === top[0].pid;
+    if (top[0].conf >= S.cfg.thr && lead >= S.cfg.margin && !rejected) { res.status = 'auto'; res.pid = top[0].pid; res.method = 'Auto-match'; }
+    else res.why = rejected ? 'previously rejected' : top[0].conf < S.cfg.thr ? 'below threshold' : 'too close to 2nd suggestion';
+  }
+  if (res.status === 'queue') res.why = res.why || (top.length ? 'held' : 'no candidates');
+  S.results.set(it.rid, res);
+}
+async function runMatching(only) {
+  const procs = Registry.active(), items = only || S.items, prog = $('runProg').firstElementChild;
+  $('runProg').style.display = 'block'; if (!only) S.results = new Map();
+  const t0 = performance.now(); let i = 0;
+  while (i < items.length) {
+    const end = Math.min(i + 100, items.length);
+    for (; i < end; i++) matchItem(items[i], procs);
+    prog.style.width = (i / items.length * 100) + '%';
+    $('runMsg').textContent = 'Matching ' + i.toLocaleString() + ' / ' + items.length.toLocaleString() + '…';
+    await tick();
+  }
+  $('runMsg').textContent = 'Done in ' + ((performance.now() - t0) / 1000).toFixed(1) + 's.';
+  setTimeout(() => $('runProg').style.display = 'none', 800);
+  S.ran = true; refreshAll();
+}
+
+/* =========================================================================
+   Decisions
+   ========================================================================= */
+let saveT = null;
+function saveDecisions() { clearTimeout(saveT); saveT = setTimeout(() => KV.set('decisions', S.decisions), 250); }
+function setDecision(rid, d) { if (d) S.decisions[rid] = Object.assign({at: new Date().toISOString()}, d); else delete S.decisions[rid]; saveDecisions(); }
+function itemOf(rid) { return S.itemMap.get(rid); }
+function link(rid, pid) {
+  const it = itemOf(rid), r = S.results.get(rid);
+  setDecision(rid, {t: 'manual', p: pid, d: it.desc});
+  S.results.set(rid, {status: 'manual', pid, conf: 1, method: 'Manual', top: r ? r.top : []});
+}
+function reverse(rid, keepRejected) { // back to queue
+  const it = itemOf(rid), r = S.results.get(rid), d = S.decisions[rid];
+  if (keepRejected && r && r.pid) setDecision(rid, {t: 'reject', p: r.pid, d: it.desc}); else if (d && d.t === 'manual') setDecision(rid, null);
+  const noPreset = !presetFor(it); // may still be preset by DB link; then remains existing
+  if (noPreset) matchItem(it, Registry.active());
+}
+
+/* =========================================================================
+   UI: tabs
+   ========================================================================= */
+const TABS = [['setup', '1. Setup'], ['overview', 'Overview'], ['manual', 'Manual coding'], ['matched', 'Matched'], ['proc', 'Matching processes'], ['export', 'Export'], ['help', 'Instructions']];
+let curTab = 'setup';
+function drawNav() {
+  const q = S.ran ? countStatus().queue : 0;
+  $('nav').innerHTML = TABS.map(([k, v]) => '<button data-t="' + k + '" class="' + (k === curTab ? 'on' : '') + '">' + v + (k === 'manual' && q ? '<span class="badge">' + q.toLocaleString() + '</span>' : '') + '</button>').join('');
+}
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); };
+function showTab(t) {
+  curTab = t; document.querySelectorAll('main > section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
+  drawNav(); if (t === 'overview') drawOverview(); if (t === 'manual') drawManual(); if (t === 'matched') drawMatched(); if (t === 'proc') drawProc(); if (t === 'export') drawExport();
+}
+function refreshAll() { drawNav(); showTab(curTab === 'setup' ? 'overview' : curTab); hdr(); }
+function hdr() { $('hdrStat').textContent = S.master.length ? S.master.length.toLocaleString() + ' master products' + (S.items.length ? ' · ' + S.items.length.toLocaleString() + ' raw products' : '') : ''; }
+
+/* ---- Setup ---- */
+function ok(id, msg) { $(id).textContent = msg; $(id).parentElement.classList.add('ok'); }
+function rowsToObjs(rows) { return csvToObjects(rows); }
+$('fMaster').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; $('stMaster').textContent = 'Reading…'; await tick();
+  const {rows} = await readFileRows(f), objs = rowsToObjs(rows);
+  if (!objs.length || !('ProductId' in objs[0]) || !('Description' in objs[0])) { $('stMaster').textContent = 'Needs columns ProductId, Description (and Brand, SizeDescription, MinPrice, MaxPrice…). Run export-master.ps1.'; return; }
+  const n = buildMaster(objs); ok('stMaster', f.name + ' – ' + n.toLocaleString() + ' products, ' + S.lists.brand.size.toLocaleString() + ' brands, ' + S.lists.variant.size.toLocaleString() + ' variants'); hdr(); checkReady();
+};
+$('fBrands').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const {rows} = await readFileRows(f), objs = rowsToObjs(rows);
+  S.extraBrands = objs.map(o => o.Brand || o.Description || Object.values(o)[1]).filter(Boolean);
+  if (S.master.length) buildLists(); ok('stBrands', f.name + ' – ' + S.extraBrands.length.toLocaleString() + ' brands');
+};
+$('fSeed').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const {rows} = await readFileRows(f), objs = rowsToObjs(rows);
+  S.dbLinks = new Map(); for (const o of objs) if (+o.ProductRecodeId && +o.ProductId) S.dbLinks.set(+o.ProductRecodeId, +o.ProductId);
+  ok('stSeed', f.name + ' – ' + S.dbLinks.size.toLocaleString() + ' existing links');
+};
+$('fExtra').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const {rows} = await readFileRows(f);
+  S.extra = {}; for (const r of rows.slice(1)) { if (!r[0] || !r[1]) continue; (S.extra[r[0].trim().toLowerCase()] = S.extra[r[0].trim().toLowerCase()] || new Set()).add(norm(r[1])); }
+  S.master.forEach(m => m.attrs = null);
+  ok('stExtra', f.name + ' – ' + Object.keys(S.extra).map(k => k + ' (' + S.extra[k].size + ')').join(', '));
+};
+const MAPS = [['desc', 'Description *', /desc|name|item|product(?!.*id)/i], ['rid', 'Recode ID *', /recode/i], ['pid', 'Product ID', /^(?!.*recode).*prod.*id|^pid$/i],
+  ['sales', 'Sales', /sales|revenue|value|amount|\$/i], ['units', 'Units', /unit|qty|quant|volume/i], ['price', 'Price', /price|cost|rrp/i]];
+$('fRaw').onchange = async e => { const f = e.target.files[0]; if (!f) return; S.rawFile = f; $('stRaw').textContent = 'Reading…'; await tick(); await loadRaw(0); };
+$('selSheet').onchange = () => loadRaw(+$('selSheet').value);
+async function loadRaw(sheet) {
+  try {
+    const {rows, sheets} = await readFileRows(S.rawFile, sheet);
+    const hi = rows.findIndex(r => r.filter(x => String(x).trim() !== '').length >= 2);
+    if (hi < 0) throw new Error('No data found');
+    S.raw = {header: rows[hi].map(x => String(x).trim()), rows: rows.slice(hi + 1)};
+    $('selSheet').innerHTML = sheets.map((s, i) => '<option value="' + i + '"' + (i === sheet ? ' selected' : '') + '>' + esc(s) + '</option>').join('');
+    ok('stRaw', S.rawFile.name + ' – ' + S.raw.rows.length.toLocaleString() + ' rows, ' + S.raw.header.length + ' columns');
+    $('mapBox').style.display = 'block';
+    const opts = '<option value="-1">(none)</option>' + S.raw.header.map((h, i) => '<option value="' + i + '">' + esc(h || 'Column ' + (i + 1)) + '</option>').join('');
+    const used = new Set();
+    $('mapRow').innerHTML = MAPS.map(([k, label]) => '<label>' + label + '<select id="map_' + k + '">' + opts + '</select></label>').join('');
+    MAPS.forEach(([k, , re]) => { let i = S.raw.header.findIndex((h, j) => re.test(h) && !used.has(j)); if (i >= 0) used.add(i); $('map_' + k).value = i; });
+  } catch (err) { $('stRaw').textContent = 'Could not read file: ' + err.message; }
+}
+$('btnPrep').onclick = () => {
+  const g = k => +$('map_' + k).value; const c = {}; MAPS.forEach(([k]) => c[k] = g(k));
+  if (c.desc < 0 || c.rid < 0) { $('prepMsg').textContent = 'Choose Description and Recode ID.'; return; }
+  const num = v => { const x = parseFloat(String(v).replace(/[$,\s]/g, '')); return isNaN(x) ? null : x; };
+  const map = new Map();
+  for (const r of S.raw.rows) {
+    const rid = String(r[c.rid] == null ? '' : r[c.rid]).trim(); if (!rid) continue;
+    let it = map.get(rid);
+    if (!it) map.set(rid, it = {rid: /^\d+$/.test(rid) ? +rid : rid, desc: String(r[c.desc] || '').trim(), pidIn: c.pid >= 0 ? +r[c.pid] || 0 : 0, sales: null, units: null, price: null, pw: 0, pn: 0, order: map.size});
+    const s = c.sales >= 0 ? num(r[c.sales]) : null, u = c.units >= 0 ? num(r[c.units]) : null, p = c.price >= 0 ? num(r[c.price]) : null;
+    if (s != null) it.sales = (it.sales || 0) + s; if (u != null) it.units = (it.units || 0) + u;
+    if (p != null && p > 0) { const w = u > 0 ? u : 1; it.pw += p * w; it.pn += w; }
+    if (!it.desc && r[c.desc]) it.desc = String(r[c.desc]).trim();
+  }
+  S.items = [...map.values()]; S.itemMap = new Map(S.items.map(i => [i.rid, i]));
+  for (const it of S.items) { it.price = it.pn ? it.pw / it.pn : (it.sales > 0 && it.units > 0 ? it.sales / it.units : null); }
+  S.hasSales = c.sales >= 0; S.ran = false; S.results = new Map();
+  $('prepMsg').textContent = S.items.length.toLocaleString() + ' unique recode IDs prepared (' + S.raw.rows.length.toLocaleString() + ' rows).'; hdr(); checkReady();
+};
+function checkReady() { $('btnRun').disabled = !(S.master.length && S.items.length); }
+$('btnRun').onclick = () => { readCfg(); saveCfg(); runMatching(); };
+function readCfg() { S.cfg.thr = +$('cfgThr').value; S.cfg.margin = +$('cfgMargin').value; S.cfg.K = +$('cfgK').value; S.cfg.tol = +$('cfgTol').value; S.cfg.trust = $('cfgTrust').checked; }
+function writeCfg() { $('cfgThr').value = S.cfg.thr; $('cfgMargin').value = S.cfg.margin; $('cfgK').value = S.cfg.K; $('cfgTol').value = S.cfg.tol; $('cfgTrust').checked = S.cfg.trust; }
+function saveCfg() { localStorage.setItem('pm_cfg', JSON.stringify(S.cfg)); }
+
+/* ---- Overview ---- */
+function countStatus() {
+  const c = {existing: 0, manual: 0, auto: 0, queue: 0, skip: 0, flag: 0, total: S.items.length, salesTotal: 0, salesDone: 0};
+  for (const it of S.items) {
+    const r = S.results.get(it.rid); if (!r) continue; const s = it.sales || 0; c.salesTotal += s;
+    if (r.status === 'queue') { if (r.hold) c[r.hold]++; else c.queue++; } else { c[r.status]++; c.salesDone += s; }
+  }
+  return c;
+}
+function drawOverview() {
+  const c = countStatus(), tile = (t, v, x) => '<div class="stat"><span class="mute small">' + t + '</span><b>' + v.toLocaleString() + '</b><span class="small mute">' + (x || '') + '</span></div>';
+  if (!S.ran) { $('stats').innerHTML = '<div class="mute">Load files on the Setup tab and run matching.</div>'; return; }
+  const done = c.existing + c.manual + c.auto;
+  $('stats').innerHTML = tile('Raw products', c.total) + tile('Already coded', c.existing, 'DB link / product ID in file') + tile('Saved manual links', c.manual) + tile('Auto-matched', c.auto) +
+    tile('Waiting for you', c.queue) + tile('Skipped', c.skip) + tile('Flagged', c.flag);
+  $('ovProg').style.width = (done / c.total * 100) + '%';
+  $('ovTxt').textContent = pct(done / c.total) + ' of products linked' + (S.hasSales && c.salesTotal ? ' · ' + pct(c.salesDone / c.salesTotal) + ' of sales covered' : '');
+  const b = new Array(10).fill(0); for (const r of S.results.values()) if (r.status === 'auto' || r.status === 'queue') b[Math.min(9, Math.floor(r.conf * 10))]++;
+  const mx = Math.max(1, ...b);
+  $('hist').innerHTML = b.map((v, i) => '<div style="display:grid;grid-template-columns:70px 1fr 70px;gap:8px;align-items:center"><span>' + i * 10 + '–' + (i + 1) * 10 + '%</span><div class="bar ' + (i >= S.cfg.thr * 10 ? 'hi' : '') + '"><i style="width:' + (v / mx * 100) + '%"></i></div><span>' + v.toLocaleString() + '</span></div>').join('');
+}
+
+/* ---- Manual coding ---- */
+const M = {list: [], pos: 0, cur: null, history: []};
+function manualList() {
+  const f = $('mFilter').value, l = [];
+  for (const it of S.items) { const r = S.results.get(it.rid); if (!r || r.status !== 'queue') continue; if (f === 'todo' ? !r.hold : r.hold === f) l.push(it); }
+  if ($('mOrder').value === 'sales') l.sort((a, b) => (b.sales || 0) - (a.sales || 0) || a.order - b.order);
+  return l;
+}
+$('mFilter').onchange = $('mOrder').onchange = () => { M.cur = null; drawManual(); };
+$('mHelp').onclick = () => { const b = $('mHelpBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; };
+function drawManual() {
+  const body = $('mBody');
+  if (!S.ran) { body.innerHTML = '<div class="card mute">Run matching first (Setup tab).</div>'; return; }
+  const c = countStatus(), done = c.existing + c.manual + c.auto, total = c.total;
+  $('mProgTxt').textContent = 'Coded ' + done.toLocaleString() + ' of ' + total.toLocaleString() + ' · ' + c.queue.toLocaleString() + ' to do · ' + c.skip + ' skipped · ' + c.flag + ' flagged';
+  $('mProg').style.width = (done / total * 100) + '%';
+  M.list = manualList();
+  if (!M.list.length) { body.innerHTML = '<div class="card"><h2>' + ($('mFilter').value === 'todo' ? 'Queue is empty 🎉' : 'Nothing here') + '</h2><p class="mute">Use the Export tab to download results' + (c.skip + c.flag ? ', or switch the filter to revisit skipped / flagged items' : '') + '.</p></div>'; return; }
+  let i = M.cur != null ? M.list.findIndex(x => x.rid === M.cur) : -1;
+  if (i < 0) i = Math.min(M.pos, M.list.length - 1);
+  M.pos = i; const it = M.list[i]; M.cur = it.rid; const r = S.results.get(it.rid);
+  const sug = r.top.map((t, k) => {
+    const m = S.idToM.get(t.pid);
+    return '<div class="sug ' + (k === 0 ? 'top' : '') + '"><div class="n">' + (k + 1) + '</div><div><div class="nm">' + esc(m.brand) + ' – ' + esc(m.desc) + (m.vari ? ' <span class="mute">· ' + esc(m.vari) + '</span>' : '') + '</div>' +
+      '<div class="small mute">Product ' + m.id + (m.minP != null ? ' · price range $' + fmt(m.minP) + '–$' + fmt(m.maxP) : ' · no price range') + '</div>' +
+      '<div class="parts">' + t.parts.map(p => '<span class="pn">' + esc(p.name) + '</span><b>' + pct(p.score) + '</b><span>' + esc(p.reason) + (p.cap != null && p.cap < 1 ? ' <span class="cap">(caps confidence at ' + pct(p.cap) + ')</span>' : '') + '</span>').join('') + '</div></div>' +
+      '<div style="text-align:right;min-width:110px"><div style="font-size:20px;font-weight:700">' + pct(t.conf) + '</div><div class="bar ' + (t.conf >= S.cfg.thr ? 'hi' : t.conf < 0.5 ? 'lo' : '') + '"><i style="width:' + t.conf * 100 + '%"></i></div>' +
+      '<button class="b ok" style="margin-top:8px" data-link="' + t.pid + '">Link <kbd style="color:#000">' + (k + 1) + '</kbd></button></div></div>';
+  }).join('') || '<div class="card mute">No similar master products found – use search below, or flag.</div>';
+  body.innerHTML = '<div class="card"><div class="row" style="justify-content:space-between"><span class="small mute">Item ' + (i + 1) + ' of ' + M.list.length + ' · Recode ' + esc(it.rid) + (r.hold ? ' · <span class="tag warn">' + r.hold + (r.note ? ': ' + esc(r.note) : '') + '</span>' : '') + ' · <span class="tag">' + esc(r.why || '') + '</span></span>' +
+    '<span><button class="b alt" id="mPrev">&larr; Back</button> <button class="b alt" id="mSkip">Skip <kbd>S</kbd></button> <button class="b warn" id="mFlag">Flag <kbd style="color:#000">F</kbd></button></span></div>' +
+    '<div class="raw" style="margin:12px 0 4px">' + esc(it.desc) + '</div><div class="small mute">' + (it.price != null ? 'Price $' + fmt(it.price) + ' · ' : '') + (it.sales != null ? 'Sales ' + fmt(it.sales) + ' · ' : '') + (it.units != null ? 'Units ' + fmt(it.units) : '') + '</div></div>' +
+    '<div class="small mute" style="margin:0 2px 8px">Suggested master products</div>' + sug +
+    '<div class="card"><h2>Not listed? Search the master list</h2><input type="text" id="mQ" placeholder="brand, words, size or product ID  ( / )" style="width:100%"><div id="mQres" style="margin-top:8px"></div></div>';
+  $('mPrev').onclick = () => { const h = M.history.pop(); if (h) { reverse(h, false); M.cur = h; drawManual(); } else if (M.pos > 0) { M.cur = M.list[M.pos - 1].rid; drawManual(); } };
+  $('mSkip').onclick = () => hold('skip'); $('mFlag').onclick = () => hold('flag');
+  $('mQ').oninput = debounce(searchMaster, 150);
+  body.querySelectorAll('[data-link]').forEach(b => b.onclick = () => doLink(+b.dataset.link));
+}
+function debounce(f, ms) { let t; return () => { clearTimeout(t); t = setTimeout(f, ms); }; }
+function nextAfterAction() { M.cur = null; drawNav(); drawManual(); }
+function doLink(pid) { const rid = M.cur; link(rid, pid); M.history.push(rid); if (M.history.length > 50) M.history.shift(); nextAfterAction(); }
+function hold(kind) {
+  const it = itemOf(M.cur), r = S.results.get(it.rid); let note = '';
+  if (kind === 'flag') { note = prompt('Why is this flagged? (e.g. "new product needed", "unclear description")', '') ; if (note === null) return; }
+  setDecision(it.rid, {t: kind, n: note, d: it.desc}); r.hold = kind; r.note = note;
+  M.pos = Math.max(0, M.pos); nextAfterAction();
+}
+function searchMaster() {
+  const q = norm($('mQ').value), box = $('mQres'); if (!q) { box.innerHTML = ''; return; }
+  let res = [];
+  if (/^\d+$/.test(q) && S.idToM.has(+q)) res.push(S.idToM.get(+q));
+  const qt = toks(q), sc = new Map();
+  qt.forEach(t => { const l = S.index.get(t) || (t.length >= 3 ? S.index.get('^' + t.slice(0, 4)) : null); if (l && l.length < S.master.length * 0.6) { const w = Math.log(1 + S.master.length / l.length); for (const i of l) sc.set(i, (sc.get(i) || 0) + w); } });
+  const arr = [...sc].sort((a, b) => b[1] - a[1]).slice(0, 60).map(x => S.master[x[0]]);
+  // prefer substring matches on full normalised text
+  arr.sort((a, b) => (b.norm.includes(q) - a.norm.includes(q)));
+  res = res.concat(arr.filter(m => !res.includes(m))).slice(0, 12);
+  box.innerHTML = res.length ? res.map(m => '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0;align-items:center"><span><b>' + esc(m.brand) + '</b> – ' + esc(m.desc) + ' <span class="mute">· ' + esc(m.vari) + '</span><br><span class="small mute">Product ' + m.id + (m.minP != null ? ' · $' + fmt(m.minP) + '–$' + fmt(m.maxP) : '') + '</span></span><button class="b ok" data-s="' + m.id + '">Link</button></div>').join('') : '<span class="mute">No matches.</span>';
+  box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => doLink(+b.dataset.s));
+}
+document.addEventListener('keydown', e => {
+  if (curTab !== 'manual' || !M.cur || e.ctrlKey || e.metaKey || e.altKey) return;
+  const inInput = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (e.key === '/' && !inInput) { e.preventDefault(); const q = $('mQ'); if (q) q.focus(); return; }
+  if (inInput) return;
+  const r = S.results.get(M.cur); if (!r) return;
+  if (/^[1-5]$/.test(e.key) && r.top[+e.key - 1]) doLink(r.top[+e.key - 1].pid);
+  else if (e.key === 's' || e.key === 'S') hold('skip'); else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); hold('flag'); }
+  else if (e.key === 'ArrowLeft') $('mPrev') && $('mPrev').click();
+});
+
+/* ---- Matched review ---- */
+['xFilter', 'xSort'].forEach(id => $(id).onchange = drawMatched); $('xSearch').oninput = debounce(drawMatched, 200);
+let xLimit = 200;
+function drawMatched() {
+  if (!S.ran) { $('xBody').innerHTML = ''; return; }
+  const f = $('xFilter').value, q = $('xSearch').value.trim().toLowerCase(), l = [];
+  for (const it of S.items) {
+    const r = S.results.get(it.rid); if (!r) continue;
+    if (f === 'existing' ? r.status !== 'existing' : r.status !== f) continue;
+    if (q && !(String(it.rid).includes(q) || it.desc.toLowerCase().includes(q))) continue; l.push([it, r]);
+  }
+  if ($('xSort').value === 'sales') l.sort((a, b) => (b[0].sales || 0) - (a[0].sales || 0)); else l.sort((a, b) => a[1].conf - b[1].conf);
+  $('xBody').innerHTML = l.slice(0, xLimit).map(([it, r]) => {
+    const m = S.idToM.get(r.pid), t = r.top && r.top[0];
+    return '<tr><td>' + esc(it.rid) + '</td><td>' + esc(it.desc) + '<div class="small mute">' + (it.price != null ? '$' + fmt(it.price) : '') + (it.sales != null ? ' · sales ' + fmt(it.sales) : '') + '</div></td><td><b>' + esc(m.brand) + '</b> – ' + esc(m.desc) + ' <span class="mute">· ' + esc(m.vari) + '</span><div class="small mute">Product ' + m.id + (t && r.status === 'auto' ? ' · ' + t.parts.map(p => esc(p.name) + ' ' + pct(p.score)).join(' · ') : '') + '</div></td>' +
+      '<td>' + (r.status === 'auto' ? '<span class="tag ' + (r.conf >= 0.95 ? 'ok' : 'warn') + '">' + pct(r.conf) + '</span>' : '<span class="tag">' + esc(r.method) + '</span>') + '</td><td>' +
+      (r.status === 'auto' ? '<button class="b alt" data-rej="' + esc(it.rid) + '">Reject</button>' : r.status === 'manual' ? '<button class="b alt" data-unl="' + esc(it.rid) + '">Unlink</button>' : '') + '</td></tr>';
+  }).join('') || '<tr><td colspan="5" class="mute">Nothing to show.</td></tr>';
+  $('xMore').textContent = l.length > xLimit ? 'Showing ' + xLimit + ' of ' + l.length.toLocaleString() + ' – refine the search to see others.' : l.length.toLocaleString() + ' rows';
+  const find = v => S.itemMap.get(/^\d+$/.test(v) ? +v : v);
+  document.querySelectorAll('[data-rej]').forEach(b => b.onclick = () => { reverse(find(b.dataset.rej).rid, true); refreshAll(); });
+  document.querySelectorAll('[data-unl]').forEach(b => b.onclick = () => { reverse(find(b.dataset.unl).rid, false); refreshAll(); });
+}
+
+/* ---- Processes ---- */
+function drawProc() {
+  $('procBody').innerHTML = Registry.list.map(p => {
+    const c = S.cfg.procs[p.id] || {on: true, w: p.weight};
+    return '<tr><td><input type="checkbox" data-on="' + p.id + '" ' + (c.on ? 'checked' : '') + '></td><td><b>' + esc(p.name) + '</b>' + (p.custom ? ' <span class="tag">custom</span>' : '') + '</td><td class="small">' + esc(p.description) + '</td><td><input type="number" step="0.1" min="0" style="width:70px" data-w="' + p.id + '" value="' + c.w + '"></td><td>' + (p.custom ? '<button class="b alt" data-del="' + p.id + '">Remove</button>' : '') + '</td></tr>';
+  }).join('');
+  const upd = (id, k, v) => { const p = Registry.list.find(x => x.id === id); S.cfg.procs[id] = Object.assign({on: true, w: p.weight}, S.cfg.procs[id]); S.cfg.procs[id][k] = v; saveCfg(); };
+  document.querySelectorAll('[data-on]').forEach(i => i.onchange = () => upd(i.dataset.on, 'on', i.checked));
+  document.querySelectorAll('[data-w]').forEach(i => i.onchange = () => upd(i.dataset.w, 'w', Math.max(0, +i.value)));
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { Registry.remove(b.dataset.del); S.customs = S.customs.filter(c => c.id !== b.dataset.del); localStorage.setItem('pm_custom', JSON.stringify(S.customs)); drawProc(); });
+}
+$('btnRerun').onclick = async () => { if (!S.items.length) { $('rerunMsg').textContent = 'Load and prepare data first.'; return; } readCfg(); saveCfg(); $('rerunMsg').textContent = ''; showTab('setup'); await runMatching(); $('rerunMsg').textContent = ''; };
+function addCustom(c) {
+  const fn = new Function('raw', 'm', 'U', c.code);
+  Registry.register({id: c.id, name: c.name, weight: c.w, custom: true, description: 'Custom process', run: (raw, m, u) => fn(raw, m, u)});
+}
+$('cuAdd').onclick = () => {
+  const name = $('cuName').value.trim(); if (!name) { $('cuMsg').textContent = 'Give it a name.'; return; }
+  const c = {id: 'custom_' + Date.now(), name, w: +$('cuW').value || 1, code: $('cuCode').value};
+  try { addCustom(c); } catch (e) { $('cuMsg').textContent = 'Code error: ' + e.message; return; }
+  S.customs.push(c); localStorage.setItem('pm_custom', JSON.stringify(S.customs)); $('cuMsg').textContent = 'Added. Re-run matching to apply.'; drawProc();
+};
+
+/* ---- Export ---- */
+function drawExport() { $('decCount').textContent = Object.keys(S.decisions).length.toLocaleString() + ' saved decisions'; }
+document.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => doExport(b.dataset.exp));
+function doExport(kind) {
+  const day = new Date().toISOString().slice(0, 10);
+  if (kind === 'decisions') { downloadCSV('decisions_' + day + '.csv', ['RecodeId', 'Type', 'ProductId', 'Note', 'Description', 'Date'], Object.entries(S.decisions).map(([k, d]) => [k, d.t, d.p || '', d.n || '', d.d || '', d.at || ''])); return; }
+  if (!S.ran) { alert('Run matching first.'); return; }
+  if (kind === 'pairs') {
+    const rows = []; for (const it of S.items) { const r = S.results.get(it.rid); if (!r || r.status === 'queue') continue; const m = S.idToM.get(r.pid);
+      rows.push([it.rid, it.desc, m.id, m.brand, m.desc, m.vari, r.method, r.status === 'auto' ? r.conf.toFixed(3) : '', it.price != null ? it.price.toFixed(2) : '', it.sales != null ? it.sales : '', it.units != null ? it.units : '']); }
+    downloadCSV('matched_pairs_' + day + '.csv', ['RecodeId', 'RawDescription', 'MasterProductId', 'Brand', 'MasterDescription', 'SizeDescription', 'Method', 'Confidence', 'Price', 'Sales', 'Units'], rows);
+  } else if (kind === 'unmatched') {
+    const rows = []; for (const it of S.items) { const r = S.results.get(it.rid); if (!r || r.status !== 'queue') continue; const t = r.top[0], m = t && S.idToM.get(t.pid);
+      rows.push([it.rid, it.desc, r.hold || 'to do', r.note || '', m ? m.id : '', m ? m.brand + ' ' + m.desc + ' ' + m.vari : '', t ? t.conf.toFixed(3) : '', it.price != null ? it.price.toFixed(2) : '', it.sales != null ? it.sales : '', it.units != null ? it.units : '']); }
+    downloadCSV('unmatched_' + day + '.csv', ['RecodeId', 'RawDescription', 'Status', 'FlagNote', 'BestSuggestionId', 'BestSuggestion', 'BestConfidence', 'Price', 'Sales', 'Units'], rows);
+  } else if (kind === 'rollup') {
+    const agg = new Map(); let um = {n: 0, s: 0, u: 0};
+    for (const it of S.items) { const r = S.results.get(it.rid); if (!r) continue;
+      if (r.status === 'queue') { um.n++; um.s += it.sales || 0; um.u += it.units || 0; continue; }
+      let a = agg.get(r.pid); if (!a) agg.set(r.pid, a = {n: 0, s: 0, u: 0}); a.n++; a.s += it.sales || 0; a.u += it.units || 0; }
+    const rows = [...agg].sort((a, b) => b[1].s - a[1].s).map(([pid, a]) => { const m = S.idToM.get(pid); return [pid, m.brand, m.desc, m.vari, a.n, +a.s.toFixed(2), +a.u.toFixed(2), a.u ? +(a.s / a.u).toFixed(2) : '']; });
+    rows.push(['UNMATCHED', '', '(not yet linked to a master product)', '', um.n, +um.s.toFixed(2), +um.u.toFixed(2), um.u ? +(um.s / um.u).toFixed(2) : '']);
+    downloadCSV('sales_by_master_product_' + day + '.csv', ['MasterProductId', 'Brand', 'MasterDescription', 'SizeDescription', 'RawRecodeCount', 'Sales', 'Units', 'AvgPrice'], rows);
+  }
+}
+$('fDecImport').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const objs = rowsToObjs((await readFileRows(f)).rows); let n = 0;
+  for (const o of objs) { const rid = /^\d+$/.test(o.RecodeId) ? +o.RecodeId : o.RecodeId; if (!rid || !o.Type) continue; S.decisions[rid] = {t: o.Type, p: +o.ProductId || undefined, n: o.Note, d: o.Description, at: o.Date}; n++; }
+  saveDecisions(); drawExport(); alert(n + ' decisions imported. Re-run matching to apply them.');
+};
+$('btnClearDec').onclick = () => { if (confirm('Delete ALL saved decisions in this browser? This cannot be undone (export a backup first).')) { S.decisions = {}; saveDecisions(); drawExport(); } };
+
+/* ---- Demo data ---- */
+$('btnDemo').onclick = () => {
+  const brands = ['Maybelline', 'Revlon', 'L\'Oreal', 'Nivea', 'Garnier'], lines = [['illegal length mascara', ['black onyx', 'brownish black'], 12], ['super stay lipstick', ['ruby', 'coral', 'nude'], 18], ['hydra boost cream', ['50ml', '100ml'], 25], ['micellar water', ['200ml', '400ml'], 9]];
+  const rows = []; let id = 1000;
+  for (const b of brands) for (const [d, vs, p] of lines) for (const v of vs) rows.push({ProductId: id++, Brand: b, Description: d, SizeDescription: v, Size: 1, Multiple: '', MinPrice: p * 0.9, MaxPrice: p * 1.15, AvgPrice: p, RecodeCount: 3});
+  buildMaster(rows); ok('stMaster', 'DEMO master – ' + rows.length + ' products'); hdr();
+  const rraw = [['Description', 'Product Recode ID', 'Product ID', 'Sales', 'Units', 'Avg Price'],
+    ['MAYBELLINE ILLEGAL LNGTH MASCARA BLK ONYX', 9001, 0, 5200, 400, 13], ['Maybeline illegal length mascara brownish blk 1pk', 9002, 0, 1800, 150, 12.1], ['Revlon super stay lipstk ruby', 9003, 0, 2500, 140, 18.2],
+    ['revlon super stay lipstick coral limited ed', 9004, 0, 900, 40, 22], ['Nivea hydra boost cream 100ml', 9005, 0, 3100, 120, 25.5], ['Nivea hydra boost cream 50ml', 9006, 0, 1300, 70, 18], ['Garnier micellar water 200 ml', 9007, 0, 4000, 440, 9.1],
+    ['Garnier micellar wtr 400ml', 9008, 0, 2200, 140, 15.5], ['gift set assorted cosmetics bag', 9009, 0, 700, 30, 23], ['L Oreal super stay lipstick nude', 9010, 0, 1500, 85, 17.5], ['Maybelline micellar water 400ml', 9011, 0, 600, 40, 15], ['xx cosmetic misc item 123', 9012, 0, 100, 10, 10]];
+  const o = {name: 'demo_raw.csv'}; S.raw = {header: rraw[0], rows: rraw.slice(1)}; S.rawFile = o;
+  ok('stRaw', 'DEMO raw – ' + (rraw.length - 1) + ' rows'); $('mapBox').style.display = 'block'; $('selSheet').innerHTML = '';
+  const opts = '<option value="-1">(none)</option>' + S.raw.header.map((h, i) => '<option value="' + i + '">' + esc(h) + '</option>').join('');
+  $('mapRow').innerHTML = MAPS.map(([k, label]) => '<label>' + label + '<select id="map_' + k + '">' + opts + '</select></label>').join('');
+  [0, 1, 2, 3, 4, 5].forEach((v, i) => $('map_' + MAPS[i][0]).value = v); $('btnPrep').click();
+};
+
+/* ---- init ---- */
+(async function init() {
+  try { await KV.open(); S.decisions = (await KV.get('decisions')) || {}; } catch (e) { console.warn('IndexedDB unavailable', e); KV.set = () => Promise.resolve(); }
+  try { const c = JSON.parse(localStorage.getItem('pm_cfg') || 'null'); if (c) Object.assign(S.cfg, c); } catch (e) {}
+  try { S.customs = JSON.parse(localStorage.getItem('pm_custom') || '[]'); S.customs.forEach(c => { try { addCustom(c); } catch (e) {} }); } catch (e) {}
+  writeCfg(); drawNav(); showTab('setup');
+})();
+</script>
+</body>
+</html>
