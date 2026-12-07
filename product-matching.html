@@ -230,6 +230,8 @@ const UNIT_RE = '(?:ml|ltr|lt|kg|mg|gm|gr|oz|cm|mm|l|g)';
 function norm(s) {
   s = String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
     .replace(/&/g, ' and ')
+    .replace(/\br\/on\b/g, ' roll on ').replace(/\ba\/p\b/g, ' antiperspirant ').replace(/\bpmp\b/g, ' pump ').replace(/\bdisp\b/g, ' disposable ').replace(/\bcolg\b/g, ' colgate ').replace(/\bh\/spr(?:ay|y)\b/g, ' hair spray ')
+    .replace(/\b1\s*\(?(?:each|ea)\)?(?![a-z])/g, ' ')
     .replace(new RegExp('(\\d)\\s+(' + UNIT_RE + '|pk|pack|ct|pcs)\\b', 'g'), '$1$2')
     .replace(/[^a-z0-9.]+/g, ' ')
     .replace(/(?<!\d)\.|\.(?!\d)/g, ' ');
@@ -496,6 +498,18 @@ Registry.register({id: 'attrs', name: 'Attribute match', weight: 3,
       if (ra.pack === ma.pack) { parts.push([1, 1]); notes.push('pack ' + ma.pack + ' matches'); }
       else { parts.push([1, 0]); notes.push('pack mismatch: raw ' + ra.pack + ' vs master ' + ma.pack); cap = Math.min(cap || 1, 0.75); }
     }
+    // product type (shampoo vs conditioner, blades vs razor ...)
+    if (ra.ptype.length && ma.ptype.length) {
+      const ok = ra.ptype.some(t => ma.ptype.includes(t));
+      if (ok) { parts.push([2, 1]); notes.push("product type '" + ra.words[0] + "' matches"); }
+      else { parts.push([2, 0]); notes.push("product type mismatch: raw '" + ra.words.join("/") + "' vs master '" + ma.words.join("/") + "'"); cap = Math.min(cap || 1, 0.75); }
+    }
+    // shade / model numbers
+    if (ra.nums.length && ma.nums.length) {
+      const ok = ra.nums.some(n => ma.nums.includes(n));
+      if (ok) { parts.push([1.5, 1]); notes.push("number " + ra.nums.find(n => ma.nums.includes(n)) + " matches"); }
+      else { parts.push([1.5, 0]); notes.push("number mismatch: raw " + ra.nums.join(",") + " vs master " + ma.nums.join(",")); cap = Math.min(cap || 1, 0.75); }
+    }
     // extra reference lists (type -> values)
     for (const type of Object.keys(ra.extra)) {
       const rv = ra.extra[type], mv = ma.extra[type] || [];
@@ -545,8 +559,13 @@ function buildLists() {
   S.lists.brand = brands; S.lists.variant = vari;
   S.master.forEach(m => { m.attrs = null; });
 }
+const TYPE_GROUPS = [["shampoo"],["conditioner","conditioning"],["treatment","masque","mask"],["spray","mist"],["wash","bodywash","handwash","cleanser","cleansing"],["cream","creme"],["lotion","moisturiser","moisturizer"],["gel"],["mousse","foam"],["serum"],["oil"],["wax","paste","pomade","clay"],["scrub","exfoliator"],["sunscreen","sunblock"],["deodorant","antiperspirant","roll-on"],["toothpaste"],["toothbrush","toothbrushes"],["mouthwash","rinse"],["floss"],["razor","razors"],["blade","blades","refill","refills","cartridge","cartridges"],["pads","pad","tampons","liners","liner"],["wipes","wipe"],["powder"],["polish"],["remover"],["colour","color","dye","tint"],["lipstick"],["mascara"],["foundation"],["concealer"],["primer"],["blush"],["bronzer"],["eyeliner"],["eyeshadow"],["soap"],["perfume","edt","edp","cologne"],["nappies","nappy","pants"],["formula"],["balm"],["tablets","capsules","caplets"]];
+const TYPE_CANON = new Map(); TYPE_GROUPS.forEach((g, i) => g.forEach(w => TYPE_CANON.set(w, i)));
 function extractAttrs(norm_, tokens) {
   const a = {brand: findPhrases(tokens, S.lists.brand, 4), variant: findPhrases(tokens, S.lists.variant, 3), sizes: extractSizes(norm_), pack: extractPack(norm_), extra: {}};
+  a.ptype = [...new Set(tokens.filter(t => TYPE_CANON.has(t)).map(t => TYPE_CANON.get(t)))];
+  a.words = a.ptype.map(i => TYPE_GROUPS[i][0]);
+  a.nums = tokens.filter(t => /^\d{1,3}(\.\d+)?$/.test(t)).map(parseFloat);
   for (const type of Object.keys(S.extra)) a.extra[type] = findPhrases(tokens, S.extra[type], 4);
   return a;
 }

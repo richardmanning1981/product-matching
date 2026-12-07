@@ -14,7 +14,7 @@
 param(
   [string]$Server = 'ausyd3sqm08',
   [string]$Database = 'Beta',
-  [int]$CategoryId = 75,
+  [int[]]$CategoryId = @(75),
   [int]$HierarchyId = 1,
   [int]$Top = 0,                 # 0 = all
   [switch]$IncludeSeed,           # also export existing recode->product links (large: one row per recode)
@@ -45,15 +45,16 @@ function Export-Query($sql, $file) {
   Write-Host ("{0,8} rows -> {1}" -f $n, $file)
 }
 
+$catList = $CategoryId -join ','
 $topClause = if ($Top -gt 0) { "TOP $Top" } else { '' }
-Write-Host "Server $Server / $Database / category $CategoryId (hierarchy $HierarchyId)"
+Write-Host "Server $Server / $Database / categories $catList (hierarchy $HierarchyId)"
 
 # Price range per master product = min/max/avg of AveragePrice across recodes already linked to it.
 Export-Query @"
 SELECT $topClause p.ProductId, b.Description AS Brand, p.Description, p.SizeDescription, p.Size, p.Multiple,
        px.MinPrice, px.MaxPrice, px.AvgPrice, px.RecodeCount
 FROM dbo.tbl_Product p
-JOIN dbo.tbl_ProductCategory pc ON pc.ProductId = p.ProductId AND pc.CategoryId = $CategoryId AND pc.CategoryHierarchyId = $HierarchyId
+JOIN dbo.tbl_ProductCategory pc ON pc.ProductId = p.ProductId AND pc.CategoryId IN ($catList) AND pc.CategoryHierarchyId = $HierarchyId
 LEFT JOIN dbo.tbl_Brand b ON b.BrandId = p.BrandId
 OUTER APPLY (
    SELECT MIN(d.AveragePrice) MinPrice, MAX(d.AveragePrice) MaxPrice, AVG(CAST(d.AveragePrice AS float)) AvgPrice, COUNT(*) RecodeCount
@@ -68,7 +69,7 @@ Export-Query @"
 SELECT DISTINCT b.BrandId, b.Description AS Brand FROM dbo.tbl_Brand b
 WHERE b.Description IS NOT NULL AND b.BrandId IN (
   SELECT p.BrandId FROM dbo.tbl_Product p JOIN dbo.tbl_ProductCategory pc ON pc.ProductId=p.ProductId
-  AND pc.CategoryId=$CategoryId AND pc.CategoryHierarchyId=$HierarchyId)
+  AND pc.CategoryId IN ($catList) AND pc.CategoryHierarchyId=$HierarchyId)
 ORDER BY b.Description
 "@ (Join-Path $OutDir 'brands.csv')
 
@@ -78,7 +79,7 @@ if ($IncludeSeed) {
 Export-Query @"
 SELECT r.ProductRecodeId, r.ProductId
 FROM dbo.tbl_ProductRecode r
-WHERE r.ProductId IN (SELECT ProductId FROM dbo.tbl_ProductCategory WHERE CategoryId=$CategoryId AND CategoryHierarchyId=$HierarchyId)
+WHERE r.ProductId IN (SELECT ProductId FROM dbo.tbl_ProductCategory WHERE CategoryId IN ($catList) AND CategoryHierarchyId=$HierarchyId)
 "@ (Join-Path $OutDir 'decisions-seed.csv')
 }
 
